@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   Award,
   BookOpen,
   CheckCircle2,
@@ -123,9 +124,34 @@ export function StorefrontClient({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutNotice, setCheckoutNotice] = useState<
+    "success" | "cancelled" | null
+  >(null);
   const [demoSummary, setDemoSummary] = useState<DemoSummary | null>(null);
   const [demoRecording, setDemoRecording] = useState(false);
   const [demoRecorded, setDemoRecorded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const status = params.get("checkout");
+      if (status === "success" || status === "cancelled") {
+        setCheckoutNotice(status);
+        if (status === "success") {
+          setCart([]);
+          setCartOpen(false);
+        }
+        params.delete("checkout");
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${
+          nextQuery ? `?${nextQuery}` : ""
+        }${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    } catch {
+      // Ignore URL parsing errors
+    }
+  }, []);
 
   const logoSrc = settings.logoUrl || "/images/undead-relics-logo.jpg";
 
@@ -404,6 +430,53 @@ export function StorefrontClient({
       </header>
 
       <main id="top" className="flex-1">
+        {checkoutNotice && (
+          <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
+            <div
+              role="status"
+              className={`flex items-start justify-between gap-4 rounded-2xl border px-5 py-4 shadow-lg ${
+                checkoutNotice === "success"
+                  ? "border-relic-spectral/45 bg-relic-spectral/10 text-relic-parchment"
+                  : "border-relic-gold/45 bg-relic-gold/10 text-relic-parchment"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                {checkoutNotice === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-relic-spectral" />
+                ) : (
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-relic-goldLight" />
+                )}
+                <div>
+                  <div
+                    className={`font-display text-sm font-bold tracking-wide ${
+                      checkoutNotice === "success"
+                        ? "text-relic-spectral"
+                        : "text-relic-goldLight"
+                    }`}
+                  >
+                    {checkoutNotice === "success"
+                      ? "Order Confirmed — Thank You for Your Purchase!"
+                      : "Checkout Cancelled"}
+                  </div>
+                  <p className="mt-0.5 text-xs text-relic-parchment/80">
+                    {checkoutNotice === "success"
+                      ? "Your payment was processed securely through Stripe. Watch your email for your Stripe receipt and insured US shipping confirmation."
+                      : "No charge was made. Your relics remain available in the vault whenever you're ready to check out."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutNotice(null)}
+                aria-label="Dismiss checkout notice"
+                className="rounded-lg p-1 text-relic-parchment/70 hover:bg-white/10 hover:text-relic-parchment transition"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Hero Section */}
         <section className="relative overflow-hidden border-b border-relic-gold/15">
           <div

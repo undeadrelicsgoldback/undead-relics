@@ -432,3 +432,38 @@ export async function updateSettings(
   await writeStoreData(data);
   return data.settings;
 }
+
+export async function decrementProductStock(
+  items: Array<{ productId: string; quantity: number }>
+): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+
+  const qtyById = new Map<string, number>();
+  for (const item of items) {
+    const qty = Math.floor(Number(item.quantity));
+    if (!item.productId || !Number.isFinite(qty) || qty <= 0) continue;
+    qtyById.set(item.productId, (qtyById.get(item.productId) ?? 0) + qty);
+  }
+  if (qtyById.size === 0) return;
+
+  const data = await getStoreData();
+  const now = new Date().toISOString();
+  let changed = false;
+
+  data.products = data.products.map((product) => {
+    const purchased = qtyById.get(product.id);
+    if (!purchased) return product;
+    const nextStock = Math.max(0, product.stock - purchased);
+    if (nextStock === product.stock) return product;
+    changed = true;
+    return {
+      ...product,
+      stock: nextStock,
+      updatedAt: now,
+    };
+  });
+
+  if (changed) {
+    await writeStoreData(data);
+  }
+}

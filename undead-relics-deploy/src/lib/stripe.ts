@@ -141,6 +141,11 @@ export async function createSecureCheckout(
           t: i.lineTotalCents,
         }))
       ).slice(0, 490),
+      // Compact fallback for stock deduction if items JSON exceeds 490 chars
+      stock: verifiedItems
+        .map((i) => `${i.product.id}:${i.quantity}`)
+        .join(",")
+        .slice(0, 500),
     },
     success_url: `${origin}/?checkout=success`,
     cancel_url: `${origin}/?checkout=cancelled`,

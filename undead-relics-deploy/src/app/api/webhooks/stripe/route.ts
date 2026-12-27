@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { recordCompletedPurchase } from "@/lib/analytics";
+import { decrementProductStock } from "@/lib/store";
 
 export async function POST(request: NextRequest) {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -36,6 +37,13 @@ export async function POST(request: NextRequest) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
 
+    if (
+      session.payment_status !== "paid" &&
+      session.payment_status !== "no_payment_required"
+    ) {
+      return NextResponse.json({ received: true });
+    }
+
     let parsedItems: Array<{
       productId: string;
       name: string;
@@ -58,15 +66,34 @@ export async function POST(request: NextRequest) {
           lineTotalCents: Number(entry.t) || 0,
         }));
       } catch {
-        // Ignore malformed metadata; still record aggregate totals
+        // Ignore malformed metadata; fallback to compact stock metadata below
       }
+    }
+
+    let stockItems: Array<{ productId: string; quantity: number }> =
+      parsedItems.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      }));
+
+    if (stockItems.length === 0 && session.metadata?.stock) {
+      stockItems = session.metadata.stock
+        .split(",")
+        .map((pair) => {
+          const [productId, qtyStr] = pair.split(":");
+          return {
+            productId: (productId ?? "").trim(),
+            quantity: Number(qtyStr) || 0,
+          };
+        })
+        .filter((entry) => entry.productId && entry.quantity > 0);
     }
 
     const totalCents = session.amount_total ?? 0;
     const subtotalCents = session.amount_subtotal ?? totalCents;
     const shippingCents = session.total_details?.amount_shipping ?? 0;
 
-    await recordCompletedPurchase({
+    const wasRecorded = await recordCompletedPurchase({
       sessionId: session.id,
       items: parsedItems,
       subtotalCents,
@@ -74,6 +101,11 @@ export async function POST(request: NextRequest) {
       totalCents,
       mode: "stripe",
     });
+
+    // Only deduct stock on first processing of this Checkout Session (idempotent)
+    if (wasRecorded && stockItems.length > 0) {
+      await decrementProductStock(stockItems);
+    }
   }
 
   return NextResponse.json({ received: true });
