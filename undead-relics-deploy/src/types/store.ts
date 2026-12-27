@@ -38,6 +38,8 @@ export interface Product {
   imageUrl: string;
   shortSpecs: string;
   stateSeries?: string;
+  seriesYear?: string;
+  editionVariant?: string;
   denomination?: string;
   condition?: string;
   virtue?: string;

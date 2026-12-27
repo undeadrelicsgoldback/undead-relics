@@ -11,6 +11,7 @@ export function ProductVisual({ product, className = "" }: ProductVisualProps) {
       product.category === "goldbacks" ||
       product.category === "silverbacks" ||
       product.imageUrl.includes("/images/lore/") ||
+      product.imageUrl.includes("/images/goldbacks/") ||
       product.imageUrl.includes("goldback.com");
     return (
       <div

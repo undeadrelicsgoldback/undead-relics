@@ -12,6 +12,7 @@ import {
   FULL_GOLDBACK_PRODUCTS,
   SILVERBACK_PRODUCTS,
 } from "@/data/goldback-catalog";
+import { HISTORICAL_GOLDBACK_PRODUCTS } from "@/data/historical-goldbacks";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -22,7 +23,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   flatShippingCents: 595,
   freeShippingThresholdCents: 15000,
   announcementBanner:
-    "Authorized Goldback Seller • Live breaks & drops on Whatnot (@UndeadRelics) • US Shipping",
+    "Authorized Goldback Dealer • Live breaks & drops on Whatnot (@UndeadRelics) • US Shipping",
   whatnotUrl:
     "https://www.whatnot.com/user/undeadrelics?referringSource=autocomplete",
   tiktokUrl: "https://www.tiktok.com/@undead.relics",
@@ -31,9 +32,9 @@ const DEFAULT_SETTINGS: StoreSettings = {
   contactEmail: "",
   aboutHeading: "Forged in Gold. Curated for Collectors.",
   aboutStory:
-    "UndeadRelics started with a passion for real, tangible wealth—24-karat Goldbacks, Valaurum Silverbacks, historic U.S. coinage, and hand-picked fine silver. As an Authorized Goldback Seller, every note, coin, and bar we list is verified authentic, carefully sleeved, and packed like treasure. Catch our live shows on Whatnot, follow our clips on TikTok & Facebook, or browse the vault right here.",
+    "UndeadRelics started with a passion for real, tangible wealth—24-karat Goldbacks, Valaurum Silverbacks, historic U.S. coinage, and hand-picked fine silver. As an Authorized Goldback Dealer, every note, coin, and bar we list is verified authentic, carefully sleeved, and packed like treasure. Catch our live shows on Whatnot, follow our clips on TikTok & Facebook, or browse the vault right here.",
   logoUrl: "/images/undead-relics-logo.jpg",
-  heroBadge: "Official Authorized Goldback Seller",
+  heroBadge: "Official Authorized Goldback Dealer",
   heroTitle: "Real 24k Goldbacks,",
   heroHighlight: "Silverbacks, Coins & Silver",
   heroSubtitle:
@@ -69,7 +70,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
       id: "faq-3",
       question: "How do I know my Goldbacks and silver are authentic?",
       answer:
-        "UndeadRelics is an Authorized Goldback Seller. Every Goldback comes directly through authorized distribution channels and includes built-in anti-counterfeiting security features that can be cross-checked in The Goldback Safe. All U.S. coins and .999 silver bars are individually verified before listing.",
+        "UndeadRelics is an Authorized Goldback Dealer. Every Goldback comes directly through authorized distribution channels and includes built-in anti-counterfeiting security features that can be cross-checked in The Goldback Safe. All U.S. coins and .999 silver bars are individually verified before listing.",
     },
     {
       id: "faq-4",
@@ -155,6 +156,7 @@ const COIN_AND_SILVER_PRODUCTS: Product[] = [
 
 const DEFAULT_PRODUCTS: Product[] = [
   ...FULL_GOLDBACK_PRODUCTS,
+  ...HISTORICAL_GOLDBACK_PRODUCTS,
   ...SILVERBACK_PRODUCTS,
   ...COIN_AND_SILVER_PRODUCTS,
 ];
@@ -193,6 +195,17 @@ function hydrateStoreData(raw: Partial<StoreData>): StoreData {
         : DEFAULT_SETTINGS.faqs,
   };
 
+  // Upgrade exact legacy default strings from "Seller" to "Dealer"
+  if (
+    mergedSettings.announcementBanner ===
+    "Authorized Goldback Seller • Live breaks & drops on Whatnot (@UndeadRelics) • US Shipping"
+  ) {
+    mergedSettings.announcementBanner = DEFAULT_SETTINGS.announcementBanner;
+  }
+  if (mergedSettings.heroBadge === "Official Authorized Goldback Seller") {
+    mergedSettings.heroBadge = DEFAULT_SETTINGS.heroBadge;
+  }
+
   // Preserve owner edits while ensuring newly added official Goldbacks/Silverbacks exist if upgrading from the 10-item starter store
   const rawProducts = Array.isArray(raw.products) ? raw.products : [];
   let products: Product[];
@@ -213,7 +226,25 @@ function hydrateStoreData(raw: Partial<StoreData>): StoreData {
     const customOnly = rawProducts.filter((p) => !starterIds.has(p.id));
     products = [...customOnly, ...DEFAULT_PRODUCTS];
   } else {
-    products = rawProducts;
+    // Non-destructively append any newly added 2019-2024 historical Goldbacks not yet in store
+    // and remap legacy Hera Silverback paths replaced by clean artwork
+    const migratedExisting = rawProducts.map((p) => {
+      if (p.imageUrl === "/images/silverbacks/hera-raw.png") {
+        return { ...p, imageUrl: "/images/silverbacks/hera-raw.jpg" };
+      }
+      if (p.imageUrl === "/images/silverbacks/hera.png") {
+        return { ...p, imageUrl: "/images/silverbacks/hera-graded.jpg" };
+      }
+      return p;
+    });
+    const existingIds = new Set(migratedExisting.map((p) => p.id));
+    const missingHistorical = HISTORICAL_GOLDBACK_PRODUCTS.filter(
+      (p) => !existingIds.has(p.id)
+    );
+    products =
+      missingHistorical.length > 0
+        ? [...migratedExisting, ...missingHistorical]
+        : migratedExisting;
   }
 
   const rawLore = Array.isArray(raw.goldbackLore) ? raw.goldbackLore : [];

@@ -111,6 +111,8 @@ export function StorefrontClient({
 
   const [category, setCategory] = useState<string>("all");
   const [stateFilter, setStateFilter] = useState<string>("All States");
+  const [yearFilter, setYearFilter] = useState<string>("All Years");
+  const [editionFilter, setEditionFilter] = useState<string>("All");
   const [denomFilter, setDenomFilter] = useState<string>("All");
   const [visibleCount, setVisibleCount] = useState<number>(16);
   const [search, setSearch] = useState("");
@@ -141,6 +143,19 @@ export function StorefrontClient({
     [products]
   );
 
+  const goldbackYears = useMemo(() => {
+    const years = new Set<string>();
+    for (const p of products) {
+      if (p.category !== "goldbacks") continue;
+      if (p.seriesYear) years.add(p.seriesYear);
+      else {
+        const m = `${p.shortSpecs} ${p.description}`.match(/\b(2019|2020|2021|2022|2023|2024|2025|2026)\b/);
+        if (m) years.add(m[1]);
+      }
+    }
+    return ["All Years", ...Array.from(years).sort((a, b) => b.localeCompare(a))];
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
@@ -151,6 +166,25 @@ export function StorefrontClient({
         p.stateSeries !== stateFilter
       ) {
         return false;
+      }
+      if (
+        (category === "all" || category === "goldbacks") &&
+        yearFilter !== "All Years"
+      ) {
+        const itemYear =
+          p.seriesYear ||
+          (`${p.shortSpecs} ${p.description}`.match(/\b(2019|2020|2021|2022|2023|2024|2025|2026)\b/)?.[1] ?? "");
+        if (itemYear !== yearFilter) return false;
+      }
+      if (
+        (category === "all" || category === "goldbacks") &&
+        editionFilter !== "All"
+      ) {
+        const isAlpha =
+          p.editionVariant === "Alpha" ||
+          /alpha/i.test(`${p.name} ${p.condition ?? ""} ${p.shortSpecs}`);
+        if (editionFilter === "Alpha" && !isAlpha) return false;
+        if (editionFilter === "Standard" && isAlpha) return false;
       }
       if (
         (category === "all" || category === "goldbacks") &&
@@ -165,11 +199,12 @@ export function StorefrontClient({
         p.name.toLowerCase().includes(q) ||
         p.shortSpecs.toLowerCase().includes(q) ||
         (p.stateSeries ?? "").toLowerCase().includes(q) ||
+        (p.seriesYear ?? "").toLowerCase().includes(q) ||
         (p.virtue ?? "").toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q)
       );
     });
-  }, [products, category, stateFilter, denomFilter, search, inStockOnly]);
+  }, [products, category, stateFilter, yearFilter, editionFilter, denomFilter, search, inStockOnly]);
 
   const displayedProducts = filteredProducts.slice(0, visibleCount);
 
@@ -264,10 +299,7 @@ export function StorefrontClient({
       {/* Top Announcement Bar */}
       {settings.showAnnouncement && settings.announcementBanner && (
         <div className="border-b border-relic-gold/20 bg-abyss-950/95 px-4 py-2 text-center text-xs tracking-wide text-relic-parchment/90">
-          <span className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-relic-spectral shadow-spectral" />
-            {settings.announcementBanner}
-          </span>
+          <span>{settings.announcementBanner}</span>
         </div>
       )}
 
@@ -276,7 +308,7 @@ export function StorefrontClient({
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3 group">
             <img
-              src={logoSrc}
+              src="/images/undead-relics-skull.png"
               alt="UndeadRelics"
               className="h-11 w-11 rounded-full border border-relic-gold/50 object-cover shadow-gold transition-transform group-hover:scale-105"
             />
@@ -285,7 +317,7 @@ export function StorefrontClient({
                 UNDEAD RELICS
               </div>
               <div className="text-[10px] font-medium tracking-[0.2em] text-relic-spectral uppercase">
-                Authorized Goldback Seller
+                Authorized Goldback Dealer
               </div>
             </div>
           </a>
@@ -379,8 +411,8 @@ export function StorefrontClient({
               THEME_AURA[settings.themePreset] || THEME_AURA["pirate-gold"]
             }`}
           />
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20 lg:px-8">
-            <div className="lg:col-span-7 space-y-6">
+          <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-12 lg:gap-10 lg:py-12 lg:px-8">
+            <div className="lg:col-span-7 space-y-4">
               {settings.heroBadge && (
                 <div className="inline-flex items-center gap-2 rounded-full border border-relic-spectral/30 bg-relic-spectral/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-relic-spectral uppercase">
                   <Award className="h-3.5 w-3.5" />
@@ -388,16 +420,16 @@ export function StorefrontClient({
                 </div>
               )}
 
-              <h1 className="font-display text-4xl font-extrabold leading-tight tracking-wide text-relic-parchment sm:text-5xl lg:text-6xl">
+              <h1 className="font-display text-3xl font-extrabold leading-[1.12] tracking-wide text-relic-parchment sm:text-5xl lg:text-[3.25rem]">
                 {settings.heroTitle}{" "}
                 <span className="gold-text">{settings.heroHighlight}</span>
               </h1>
 
-              <p className="max-w-2xl text-base leading-relaxed text-relic-parchment/75 sm:text-lg">
+              <p className="max-w-2xl text-sm leading-relaxed text-relic-parchment/75 sm:text-base lg:text-[1.0625rem]">
                 {settings.heroSubtitle}
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-0.5">
                 <a
                   href="#vault"
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-relic-goldDark via-relic-gold to-relic-goldLight px-6 py-3 text-sm font-bold text-abyss-950 shadow-gold hover:brightness-110 transition"
@@ -438,8 +470,8 @@ export function StorefrontClient({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 pt-4 sm:grid-cols-3">
-                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-3">
+              <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
+                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-relic-goldLight">
                     <ShieldCheck className="h-4 w-4 text-relic-spectral" />
                     Verified Authentic
@@ -448,7 +480,7 @@ export function StorefrontClient({
                     Authorized Goldback distributor &amp; tested bullion.
                   </p>
                 </div>
-                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-3">
+                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-relic-goldLight">
                     <Truck className="h-4 w-4 text-relic-gold" />
                     US Insured Shipping
@@ -458,26 +490,26 @@ export function StorefrontClient({
                     {formatUsd(settings.freeShippingThresholdCents)}.
                   </p>
                 </div>
-                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-3">
+                <div className="rounded-xl border border-relic-gold/15 bg-abyss-900/70 px-4 py-2.5">
                   <div className="flex items-center gap-2 text-xs font-semibold text-relic-goldLight">
                     <Lock className="h-4 w-4 text-relic-spectral" />
-                    Zero Stored Card Data
+                    Encrypted Checkout
                   </div>
                   <p className="mt-1 text-xs text-relic-parchment/65">
-                    Encrypted Stripe Checkout keeps buyer info private.
+                    PCI-compliant Stripe checkout protects buyer details.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex justify-center">
+            <div className="lg:col-span-5 flex justify-center lg:justify-end lg:pt-1">
               <div className="relative">
-                <div className="pointer-events-none absolute -inset-4 rounded-3xl bg-gradient-to-tr from-relic-gold/25 via-relic-spectral/15 to-relic-crimson/20 blur-2xl" />
-                <div className="relative overflow-hidden rounded-3xl border border-relic-gold/40 bg-abyss-900 p-2 shadow-2xl">
+                <div className="pointer-events-none absolute -inset-5 rounded-3xl bg-gradient-to-tr from-relic-gold/20 via-relic-spectral/10 to-relic-goldDark/15 blur-2xl" />
+                <div className="relative overflow-hidden rounded-3xl border border-[rgba(212,175,55,0.3)] bg-abyss-950/60 shadow-[0_24px_60px_rgba(0,0,0,0.75),0_0_36px_rgba(212,175,55,0.12)]">
                   <img
                     src={logoSrc}
                     alt="UndeadRelics Emblem"
-                    className="h-72 w-72 rounded-2xl object-cover sm:h-96 sm:w-96"
+                    className="h-72 w-72 object-cover sm:h-96 sm:w-96"
                   />
                 </div>
               </div>
@@ -543,6 +575,8 @@ export function StorefrontClient({
                       onClick={() => {
                         setCategory(tab.id);
                         setStateFilter("All States");
+                        setYearFilter("All Years");
+                        setEditionFilter("All");
                         setDenomFilter("All");
                         setVisibleCount(16);
                       }}
@@ -590,7 +624,7 @@ export function StorefrontClient({
                 <div className="flex flex-wrap items-center gap-3 border-t border-white/5 pt-3 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-relic-parchment/55">
-                      State Series:
+                      State:
                     </span>
                     <select
                       value={stateFilter}
@@ -605,6 +639,46 @@ export function StorefrontClient({
                           {st}
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  {goldbackYears.length > 1 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-relic-parchment/55">
+                        Year:
+                      </span>
+                      <select
+                        value={yearFilter}
+                        onChange={(e) => {
+                          setYearFilter(e.target.value);
+                          setVisibleCount(24);
+                        }}
+                        className="rounded-lg border border-white/15 bg-abyss-950 px-2.5 py-1.5 text-xs text-relic-parchment focus:border-relic-gold focus:outline-none"
+                      >
+                        {goldbackYears.map((yr) => (
+                          <option key={yr} value={yr}>
+                            {yr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-relic-parchment/55">
+                      Edition:
+                    </span>
+                    <select
+                      value={editionFilter}
+                      onChange={(e) => {
+                        setEditionFilter(e.target.value);
+                        setVisibleCount(24);
+                      }}
+                      className="rounded-lg border border-white/15 bg-abyss-950 px-2.5 py-1.5 text-xs text-relic-parchment focus:border-relic-gold focus:outline-none"
+                    >
+                      <option value="All">All Editions</option>
+                      <option value="Standard">Standard</option>
+                      <option value="Alpha">Alpha</option>
                     </select>
                   </div>
 
@@ -812,7 +886,7 @@ export function StorefrontClient({
                   Trust &amp; Authenticity
                 </div>
                 <h2 className="mt-1 font-display text-3xl font-bold tracking-wide text-relic-parchment">
-                  Authorized Goldback Seller. Built for Collector Peace of Mind.
+                  Authorized Goldback Dealer. Built for Collector Peace of Mind.
                 </h2>
               </div>
 
@@ -1017,7 +1091,7 @@ export function StorefrontClient({
                 UNDEAD RELICS
               </div>
               <div className="text-xs text-relic-parchment/55">
-                Authorized Goldback Seller • Goldbacks, Coins &amp; Silver
+                Authorized Goldback Dealer • Goldbacks, Coins &amp; Silver
               </div>
             </div>
           </div>
